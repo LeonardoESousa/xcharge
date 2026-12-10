@@ -360,12 +360,16 @@ class System:
             return affected
         for site in changed_sites:
             affected.update(self._reverse_neighbors[int(site)])
+            affected.update(getattr(self, "figure_dependencies", {}).get(int(site), ()))
         return affected
 
     def set_particles(self, particles):
         for particle in particles:
             if particle in self._particle_indices:
                 raise ValueError("The same particle cannot be added twice.")
+            if hasattr(self, "figure_hops"):
+                charges = {"vacancy": 1, "interstitial": -1, "frenkelpair2": 2}
+                particle.charge = charges.get(particle.species, particle.charge)
             particle.birth_time = self.time
             self._particle_indices[particle] = len(self.particles)
             self.particles.append(particle)

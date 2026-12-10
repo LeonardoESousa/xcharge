@@ -60,8 +60,12 @@ class Create_ParticlesFP(): #specifically handling FPs because they form differe
     def __init__(self, num,  **kwargs):
         self.num    = num
         self.argv   = kwargs
-        self.pairs  = kwargs['pairs']
+        self.pairs  = kwargs.get('pairs')
     def assign_to_system(self,system):
+        if "kinetics" in self.argv:
+            self.argv["kinetics"].action(system, num=self.num, initial=True,
+                                        formation_energies=self.argv.get("formation_energies"))
+            return
         FPgen =  kmc.rates.FP_generation(k=0,pairs=self.pairs,causamortis='created')
         FPgen.action(system,num=self.num)
         #[ FPgen.action(system) for _ in range(self.num) ]

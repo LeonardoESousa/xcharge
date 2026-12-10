@@ -280,3 +280,63 @@ See the [project wiki](https://github.com/LeonardoESousa/xcharge/wiki) for addit
 background and older workflows.
 
 Licensed under the [GNU General Public License, version 3 or later](LICENSE).
+
+### Halide Frenkel-pair kinetics
+
+For the 20-site orthorhombic CsPbBr3 and CsPbI3 bulk reference CIFs, run
+
+```sh
+python -m kmc input_examples/lotte_bulk_neb.py path/to/bulk.cif Br
+```
+
+Choose `I` for the iodide CIF. The example uses seconds, 300 K, a 3×3×2
+supercell and one initial FP²⁺. It records particle ages in the CSV
+`Lifetime` column. A final row with `Status=alive` gives the age at the run
+cutoff. Newly converted species start at age zero.
+
+`kmc.neb.FigureKinetics` implements the strong-hole-injection cycle in
+Figures 2 and 3 of the December 9 FP manuscript. BulkGeometry identifies
+the six ligands of each periodic Pb octahedron. Supply the reciprocal layer
+normal appropriate to the CIF. The confirmed c2 and c4 distances in the
+20-site references take precedence where rounding or distortion places them
+outside an SI distance bin. Each allowed target image gets its own Eyring
+rate. The hop vector follows the defect. The exchanging halide moves in
+the opposite direction for vacancy migration.
+
+The bulk reaction model applies the reported escape barrier to each
+geometrically allowed vacancy step from a bound contact to a site sharing
+no Pb with the interstitial anchor. This extrapolates the measured path to
+equivalent local environments. An escaping FP²⁺ immediately exchanges charge
+with the reservoir. Free V⁺ and Xᵢ⁻ associate through FP⁰. Figure 2 also
+tabulates the held-charge return to FP²⁺ and thermal pristine-to-FP⁰ barriers.
+Those rates belong to different charge conditions and are available in the
+parameter table. The illustrated cycle uses pristine-to-FP²⁺ generation.
+To enable continuous generation, put the kinetics object in `generation`
+and configure the time window and empty-system behavior for the run.
+
+Initial placement is uniform over available bound orientations. To weight
+initial sites, pass `formation_energies={"bulk": E_bulk, "gb": E_gb}` to
+`Create_ParticlesFP(..., kinetics=kinetics)`, with energies in eV for FP²⁺
+at the same Fermi level. Both sites of each selected placement are reserved.
+
+For a reviewed Σ3 cell, `kmc.gb_neb.Sigma3Catalogue` accepts periodic
+directed edges and reaction triples in the post-replication CIF site order.
+Figure 3 defines vacancy paths f1–f4 and i1–i4 and the two local in-plane
+interstitial directions x and y. A path name selects its reported barrier.
+An edge with a known shared saddle may specify the reverse offset
+`-(E_target - E_source)` relative to the reported forward barrier.
+Specify each direction separately, using the initial site's region.
+Pass `potential=catalogue.well` to FigureKinetics to apply the well only on
+bulk-to-GB crossings. FigureKinetics bypasses the legacy MigrationBarrier
+multiplier. Use `balance_residual(system, species)` to measure cycle
+inconsistency in eV, including winding across periodic boundaries.
+
+No complete production catalogue is supplied for the large Σ3 CIFs.
+The loader checks for overlapping halide sites, missing source sites and
+missing reverse images. A complete outgoing-site check alone cannot certify
+the assignment or completeness of path classes.
+
+Set `symmetry_tolerance` (Å) on Sigma3Catalogue to expand representative
+edges and FP triples using symmetries of the actual CIF that preserve its GB
+region. The expansion transforms the destination lattice image as well as both
+endpoints, merges identical copies and rejects conflicting path assignments.

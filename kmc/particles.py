@@ -16,9 +16,11 @@ class Particles:
         self.Dy = 0
         self.Dz = 0
         
-    def move(self,local,system):
+    def move(self,local,system, displacement=None):
         old_position = self.position
-        Dx, Dy, Dz = system.edge_displacement(self.position, local)
+        if displacement is None:
+            displacement = system.edge_displacement(self.position, local)
+        Dx, Dy, Dz = displacement
         self.Dx += Dx
         self.Dy += Dy
         self.Dz += Dz

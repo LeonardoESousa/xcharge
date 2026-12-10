@@ -198,6 +198,14 @@ def _build_particle_events(particle, system):
     labels = []
 
     for transfer in system.processes[particle.species]:
+        if hasattr(transfer, "events"):
+            events = list(transfer.events(particle, system))
+            if events:
+                rates, targets, actions = zip(*events)
+                rate_blocks.append(_checked_rates(rates, transfer))
+                destinations.append(np.asarray(targets, dtype=np.int32))
+                labels.extend(actions)
+            continue
         mode = getattr(transfer, "neighbor_mode", "cutoff")
         cut, dx, dy, dz, r = system.neighbor_data(local, mode)
         mats = system.mats[cut]
