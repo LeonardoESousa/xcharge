@@ -381,8 +381,13 @@ def open_log():
             output.write(f"# Time units: {time_units}\n")
             output.write(
                 "Time,DeltaX,DeltaY,DeltaZ,Type,Energy,Location,"
-                "FinalX,FinalY,FinalZ,CausaMortis,Status\n"
+                "FinalX,FinalY,FinalZ,CausaMortis,Status,Lifetime\n"
             )
+    else:
+        with open(filename, encoding="utf-8") as existing:
+            header = next((line for line in existing if not line.startswith("#")), "")
+            if not header.rstrip().endswith(",Lifetime"):
+                raise ValueError(f"{filename} uses an older particle log schema. Use a new identifier.")
     return filename
 
 

@@ -366,6 +366,7 @@ class System:
         for particle in particles:
             if particle in self._particle_indices:
                 raise ValueError("The same particle cannot be added twice.")
+            particle.birth_time = self.time
             self._particle_indices[particle] = len(self.particles)
             self.particles.append(particle)
             species_positions = self.positions_by_species.setdefault(
