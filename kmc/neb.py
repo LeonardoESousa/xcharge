@@ -5,6 +5,7 @@ The FP columns follow the arrows in Figure 2 separately for each charge state.
 """
 
 import math
+from functools import lru_cache, partial
 from collections import defaultdict
 from dataclasses import dataclass
 
@@ -198,6 +199,7 @@ class FigureKinetics:
             potential = np.asarray(potential, dtype=float)
             if potential.shape != (len(units),) or not np.isfinite(potential).all():
                 raise ValueError("The GB well must give one finite energy per site.")
+        rate_for = lru_cache(maxsize=256)(partial(eyring, temperature=self.temperature))
         for edge in edges:
             i, j = edge.source, edge.target
             check_sites(i, j)
@@ -220,13 +222,13 @@ class FigureKinetics:
                 raise ValueError(f"Path {edge.path} disagrees with source region.")
             barrier = table[self.halide][edge.path] + edge.barrier_offset
             if potential is not None and i not in gb and j in gb:
-                barrier += potential[j] - potential[i]
+                barrier = max(0., barrier + potential[j] - potential[i])
             vector = system.R[j] - system.R[i]
             if image.any():
                 vector = vector + image @ system.cell
             hops[edge.species, i].append(
                 (
-                    eyring(barrier, self.temperature),
+                    rate_for(barrier),
                     j,
                     Hop(tuple(vector), edge.path, barrier, tuple(image)),
                 )
@@ -253,12 +255,12 @@ class FigureKinetics:
                 ("frenkelpair2", barriers.escape2),
                 ("frenkelpair0", barriers.escape0),
             ):
-                pairs[species, a].append(
-                    (eyring(ea, self.temperature), s, PairAction("escape", route))
+                pairs[species, a, b].append(
+                    (rate_for(ea), s, PairAction("escape", route))
                 )
-            pairs["vacancy", s].append(
+            pairs["vacancy", s, None].append(
                 (
-                    eyring(barriers.bind0, self.temperature),
+                    rate_for(barriers.bind0),
                     a,
                     PairAction("bind0", route),
                 )
@@ -283,15 +285,15 @@ class FigureKinetics:
             region = "gb" if a in gb else "bulk"
             barriers = FP[self.halide, region]
             generation.append(
-                (a, b, region, eyring(barriers.create2, self.temperature))
+                (a, b, region, rate_for(barriers.create2))
             )
             for species, ea in (
                 ("frenkelpair2", barriers.heal2),
                 ("frenkelpair0", barriers.heal0),
             ):
-                pairs[species, a].append(
+                pairs[species, a, b].append(
                     (
-                        eyring(ea, self.temperature),
+                        rate_for(ea),
                         a,
                         PairAction("heal", representative),
                     )
@@ -315,7 +317,7 @@ class FigureKinetics:
                 system.particles_at_site(site, counterpart) for site in contacts
             ):
                 yield rate, dest, hop
-        for rate, dest, action in system.figure_pairs.get(key, ()):
+        for rate, dest, action in system.figure_pairs.get((*key, getattr(particle, "ghost_site", None)), ()):
             route = action.route
             if action.kind == "bind0":
                 if (

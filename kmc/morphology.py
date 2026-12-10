@@ -297,11 +297,13 @@ class ReadCIF:
             [] if remove_species is None else remove_species
         )
 
+    def read_structure(self):
+        from pymatgen.core import Structure
+        return Structure.from_file(self.file)
+
     def assign_to_system(self, system):
         import re
-        from pymatgen.core import Structure
-
-        structure = Structure.from_file(self.file)
+        structure = self.read_structure()
 
         if self.remove_species:
             structure.remove_species(self.remove_species)

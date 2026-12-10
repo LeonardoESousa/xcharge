@@ -160,6 +160,12 @@ def make_system(seed=None, include_particles=True):
         if getattr(assigner, "requires_morphology", False):
             assigner.assign_to_system(system)
 
+    if hasattr(system, "figure_hops"):
+        from kmc.neb import FigureKinetics
+        system.local_figure_rates = (
+            all(type(process) is FigureKinetics for group in processes.values() for process in group)
+            and not any(monomolecular.values())
+        )
     system.build_neighbor_topology()
 
     if include_particles:

@@ -164,7 +164,7 @@ class EventScheduler:
         for particle in added:
             self.register(particle)
 
-        if charge_changed:
+        if charge_changed and not getattr(self.system, "local_figure_rates", False):
             self.refresh_all()
             return
 

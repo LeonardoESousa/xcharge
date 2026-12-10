@@ -331,10 +331,29 @@ bulk-to-GB crossings. FigureKinetics bypasses the legacy MigrationBarrier
 multiplier. Use `balance_residual(system, species)` to measure cycle
 inconsistency in eV, including winding across periodic boundaries.
 
-No complete production catalogue is supplied for the large Σ3 CIFs.
-The loader checks for overlapping halide sites, missing source sites and
-missing reverse images. A complete outgoing-site check alone cannot certify
-the assignment or completeness of path classes.
+For the supplied 3840-atom bicrystals, run
+
+```sh
+python -m kmc input_examples/lotte_gb_neb.py grain_boundary.cif Br
+python -m kmc input_examples/lotte_gb_neb.py CsPbI3_KMC_unitcell.cif I
+```
+
+ReadSigma3 moves the overlapping host 1659 by half a cell along b when the
+original labels and coordinates match. This puts it between two Pb atoms
+at the vacant periodic counterpart of site 492 and preserves stoichiometry.
+Sigma3Geometry fits the layer phase separately to Pb in each grain. In the
+4 Å boundary region it estimates vacancy barriers by matching the lengths,
+orientation and depths of candidate bonds to representative f/i paths.
+The apical-end orientation distinguishes f1 from f4. The oblique in-plane
+interstitial row receives the fast y barrier. Transverse hops and exits
+use the slow x barrier as a modeling assumption. These local assignments
+are inferred from the figures. The bulk-to-GB energy correction is bounded
+at a zero activation barrier. The resulting directed rates have nonzero
+cycle affinities and cannot predict equilibrium segregation.
+
+Frozen rounds reuse the compiled graph. For figure-only migration and FP
+reactions the scheduler refreshes particles affected by occupancy changes.
+Models with additional charge-dependent processes retain global refreshes.
 
 Set `symmetry_tolerance` (Å) on Sigma3Catalogue to expand representative
 edges and FP triples using symmetries of the actual CIF that preserve its GB
