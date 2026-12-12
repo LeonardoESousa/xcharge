@@ -149,3 +149,52 @@ def test_sigma3_symmetry_preserves_periodic_edge_images():
         (1, 0, 0),
         (1, 0, 1),
     }
+
+
+def test_native_reaction_catalogues_match_python():
+    from kmc.backend import native
+    from kmc.events import ParticleEvents
+
+    if native is None:
+        pytest.skip("Compiled backend disabled or unavailable")
+
+    edges = [edge(2, 1, "c1"), edge(1, 2, "c1")]
+    for shift in (0, 1):
+        edges.extend([edge(2, 3, "c1", shift), edge(3, 2, "c1", -shift)])
+    k, s = model(edges, [PairRoute(0, 1, 2), PairRoute(3, 4, 5)], gb=[4])
+
+    def check():
+        assert k.rate(s) == sum(row[3] for row in k.available(s))
+        for p in s.particles:
+            expected = list(k.events(p, s))
+            actual = native.figure_events(p, s, ParticleEvents)
+            rates = np.asarray([row[0] for row in expected])
+            assert actual.total == rates.sum()
+            np.testing.assert_array_equal(actual.cumulative_rates, rates.cumsum())
+            assert actual.destinations.tolist() == [row[1] for row in expected]
+            assert actual.processes == tuple(row[2] for row in expected)
+
+    from kmc.neb import create_pair, Frenkelpair2
+
+    pair = create_pair(s, 0, 1, Frenkelpair2)
+    check()
+    blocker = Vacancy(2)
+    s.set_particles([blocker])
+    check()
+    s.remove(blocker)
+    _, dest, escape = next(k.events(pair, s))
+    escape.action(pair, s, dest)
+    check()
+    vacancy, partner = s.particles
+    blocker = Vacancy(3)
+    s.set_particles([blocker])
+    check()
+    s.remove(blocker)
+    _, dest, bind = list(k.events(vacancy, s))[-1]
+    bind.action(vacancy, s, dest)
+    check()
+    s.reset_particles()
+    s.set_particles([Vacancy(2)])
+    check()
+    s.set_material(1, 999)
+    check()

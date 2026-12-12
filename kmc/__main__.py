@@ -17,6 +17,8 @@ except ImportError:  # pragma: no cover - optional progress display
 import kmc.bimolecular
 import kmc.variables
 import kmc.vis
+from kmc.backend import native
+from kmc.neb import FigureKinetics
 from kmc.events import EventScheduler, ParticleEvents
 from kmc.system import System
 
@@ -161,7 +163,6 @@ def make_system(seed=None, include_particles=True):
             assigner.assign_to_system(system)
 
     if hasattr(system, "figure_hops"):
-        from kmc.neb import FigureKinetics
         system.local_figure_rates = (
             all(type(process) is FigureKinetics for group in processes.values() for process in group)
             and not any(monomolecular.values())
@@ -190,6 +191,9 @@ def anni_general(system, reactions, local):
 
 def _checked_rates(values, process):
     values = np.asarray(values, dtype=float).reshape(-1)
+    if native is not None:
+        native.check_rates(values, process)
+        return values
     if np.any(~np.isfinite(values)):
         raise ValueError(f"Non-finite rate produced by {process!r}.")
     if np.any(values < 0):
@@ -199,11 +203,17 @@ def _checked_rates(values, process):
 
 def _build_particle_events(particle, system):
     local = particle.position
+    transfers = system.processes[particle.species]
+    if (native is not None and isinstance(transfers, (list, tuple))
+            and len(transfers) == 1 and type(transfers[0]) is FigureKinetics
+            and not system.monomolecular[particle.species]):
+        return native.figure_events(particle, system, ParticleEvents)
+
     rate_blocks = []
     destinations = []
     labels = []
 
-    for transfer in system.processes[particle.species]:
+    for transfer in transfers:
         if hasattr(transfer, "events"):
             events = list(transfer.events(particle, system))
             if events:
@@ -271,6 +281,18 @@ def decision(particle, system):
 
 
 def choose_generation(system):
+    if isinstance(system.generation, (list, tuple)):
+        if not system.generation:
+            return None, 0.0
+        if len(system.generation) == 1 and type(system.generation[0]) is FigureKinetics:
+            generator = system.generation[0]
+            total = float(generator.rate(system=system))
+            if not np.isfinite(total) or total < 0:
+                raise ValueError("Invalid generation rate.")
+            if total == 0:
+                return None, 0.0
+            system.rng.random()  # Preserve the generator-selection draw.
+            return generator, total
     rates = _checked_rates(
         [generator.rate(system=system) for generator in system.generation],
         "generation",
@@ -496,7 +518,8 @@ def main():
     version = package_version()
     print("####################################################################")
     print("Xcharge: A Kinetic Monte Carlo Model for Exciton and Charge Dynamics")
-    print(f"Version  : {version}\n")
+    print(f"Version  : {version}")
+    print("KMC backend", "native" if native is not None else "python")
 
     if animation_mode:
         ani = run_animation()

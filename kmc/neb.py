@@ -12,6 +12,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.constants import physical_constants
 
+from kmc.backend import native
 from kmc.particles import Frenkelpair0, Frenkelpair2, Interstitial, Vacancy
 
 KB = physical_constants["Boltzmann constant in eV/K"][0]
@@ -301,6 +302,12 @@ class FigureKinetics:
         system.figure_hops = hops
         system.figure_pairs = pairs
         system.figure_generation = generation
+        if native is not None:
+            # Endpoints and rates are fixed for the morphology, occupancy is live.
+            system._generation_arrays = (
+                np.asarray([(a, b) for a, b, _, _ in generation], dtype=np.int32).reshape(-1, 2),
+                [rate for _, _, _, rate in generation],
+            )
         system.figure_dependencies = dependencies
 
     def events(self, particle, system):
@@ -345,6 +352,10 @@ class FigureKinetics:
         ]
 
     def rate(self, system):
+        if native is not None and type(self) is FigureKinetics and hasattr(system, "_generation_arrays"):
+            return native.generation_rate(
+                *system._generation_arrays, system.mats, system.site_occupancy
+            )
         return sum(row[3] for row in self.available(system))
 
     def action(self, system, num=1, formation_energies=None, initial=False):

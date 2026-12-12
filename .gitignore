@@ -13,3 +13,4 @@ venvkmc
 *.so
 *.cif
 teste*
+kmc/_fast.c

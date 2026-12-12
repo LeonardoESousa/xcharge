@@ -31,8 +31,10 @@ class System:
         self._reverse_neighbors = None
         self.rate_cache = {}
         self.event_scheduler = None
-        self._event_added = set()
-        self._event_removed = set()
+        # Registration order assigns Fenwick intervals to dissociation products.
+        # Dict keys retain creation/removal order even across worker processes.
+        self._event_added = {}
+        self._event_removed = {}
         self._event_changed_sites = set()
         self._event_dirty_particles = set()
         self._event_charge_changed = False
@@ -386,9 +388,9 @@ class System:
             counts[particle.position] += 1
             self._particles_at_site[particle.position][particle] = None
             if particle in self._event_removed:
-                self._event_removed.remove(particle)
+                del self._event_removed[particle]
             else:
-                self._event_added.add(particle)
+                self._event_added[particle] = None
             self._event_changed_sites.add(int(particle.position))
             self._event_charge_changed |= particle.charge != 0
 
@@ -463,9 +465,9 @@ class System:
         del self._particles_at_site[particle.position][particle]
         self.dead.append(particle)
         if particle in self._event_added:
-            self._event_added.remove(particle)
+            del self._event_added[particle]
         else:
-            self._event_removed.add(particle)
+            self._event_removed[particle] = None
         self._event_changed_sites.add(int(particle.position))
         ghost_site = getattr(particle, "ghost_site", None)
         if ghost_site is not None:

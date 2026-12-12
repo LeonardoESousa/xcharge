@@ -105,3 +105,29 @@ def test_scheduler_registers_and_unregisters_particles():
     assert original not in scheduler.particle_slots
     assert replacement in scheduler.particle_slots
     assert scheduler.total_rate == 2.0
+
+
+def test_tree_matches_prefix_intervals_after_growth_and_removal():
+    rng = np.random.default_rng(42)
+    tree = FenwickTree(3)
+    for size in (3, 17, 100):
+        tree.grow(size)
+        values = rng.integers(0, 10, size=size)
+        values[::3] = 0
+        for i, value in enumerate(values):
+            tree.set(i, value)
+        assert tree.total == values.sum()
+        assert [tree.find(i) for i in range(int(tree.total))] == np.repeat(
+            np.arange(size), values
+        ).tolist()
+
+
+def test_multi_particle_events_preserve_registration_order():
+    s = System()
+    s.set_morph([0, 1, 2], [0]*3, [0]*3, [0]*3)
+    products = [Vacancy(i) for i in (2, 0, 1)]
+    s.set_particles(products)
+    assert s.consume_event_changes()[1] == tuple(products)
+    for particle in products[::-1]:
+        s.remove(particle)
+    assert s.consume_event_changes()[0] == tuple(products[::-1])

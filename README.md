@@ -32,7 +32,7 @@ not activate that mechanism.
 Python 3.10 or later is required. Xcharge supports NumPy 1.26 and 2.x; compatible dependencies are installed automatically by pip.
 
 ```bash
-git clone https://github.com/LeonardoESousa/xcharge.git
+git clone --branch p_fast https://github.com/LeonardoESousa/xcharge.git
 cd xcharge
 python -m venv .venv
 source .venv/bin/activate
@@ -57,6 +57,71 @@ After updating the source, reinstall it in the environment used by your jobs:
 
 ```bash
 python -m pip install --no-deps --force-reinstall .
+```
+
+## Compiled KMC on Niflheim
+
+Use a separate checkout and environment to leave existing p_fix jobs alone.
+Load a compatible Python and GCC module combination on the cluster. Use
+`module spider Python` and `module spider GCC` to see available versions.
+Use the same modules and CPU family for the build and jobs. Python 3.12
+and GCC are a tested combination on Linux.
+
+```bash
+git clone --branch p_fast https://github.com/LeonardoESousa/xcharge.git "$HOME/xcharge-fast"
+cd "$HOME/xcharge-fast"
+python3 -m venv "$HOME/venvs/xcharge-fast"
+source "$HOME/venvs/xcharge-fast/bin/activate"
+python -m pip install -U pip
+CC=gcc python -m pip install -e .
+KMC_BACKEND=native python -c 'from kmc.backend import native; print(native.__file__)'
+```
+
+Build once where pip has access to dependencies. For an existing environment
+with all runtime dependencies, Cython 3, setuptools >=74.1 and wheel installed,
+use `CC=gcc python -m pip install --no-build-isolation --no-deps -e .`.
+Rebuild after editing the Cython source or changing Python versions.
+
+Example Slurm job for an input with `n_proc = 8`. Submit from the simulation
+directory with `sbatch run-fast.sh input.py` and append any usual CIF and halide
+arguments. Match CPUs per task to the input's worker count.
+
+```bash
+#!/bin/bash
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --time=01:00:00
+set -e
+# Load the same modules used for installation here.
+source "$HOME/venvs/xcharge-fast/bin/activate"
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+export KMC_BACKEND=native
+python -m kmc "$@"
+```
+
+The startup banner reports the backend. The default `auto` falls back to
+Python if the extension is missing. Set `KMC_BACKEND=native` to fail immediately
+in that case, or `KMC_BACKEND=python` to disable the new kernels for comparison.
+The existing utils extension is independent of this switch.
+
+Cython compiles rate checks and Fenwick tree updates and searches to C.
+For the built-in FigureKinetics model it also filters available generation
+sites and builds event lists for species with one FigureKinetics transfer
+and no monomolecular channels. Mixed and custom channels retain the generic
+builder. The Python input, reaction actions, rate parameters and random
+number generator stay in Python. Dissociation products now enter the scheduler
+in creation order. Earlier versions used unordered sets, so old seeded runs
+with simultaneous products can follow different paths.
+
+From the checkout, benchmark the event loop with a synthetic 512-site
+periodic iodide walk. These timings exclude morphology setup and file I/O.
+The continuous case scans 512 possible routes per event, even when generation
+is rare. Compare with the same script and interpreter on p_fix.
+
+```bash
+PYTHONPATH=. KMC_BACKEND=native python benchmarks/neb_walk.py 40000
+PYTHONPATH=. KMC_BACKEND=native python benchmarks/neb_walk.py 10000 --continuous
 ```
 
 ## Quick start
