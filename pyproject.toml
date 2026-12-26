@@ -1,6 +1,7 @@
 [build-system]
 requires = [
-  "setuptools>=64",
+  "setuptools>=74.1",
+  "Cython>=3.0",
   "wheel",
 ]
 build-backend = "setuptools.build_meta"
@@ -32,7 +33,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-  "cython>=0.29.36",
+  "cython>=3.0",
   "pytest>=8",
 ]
 
@@ -56,6 +57,11 @@ exclude = [
 [[tool.setuptools.ext-modules]]
 name = "kmc.utils"
 sources = ["kmc/utils.c"]
+optional = true
+
+[[tool.setuptools.ext-modules]]
+name = "kmc._fast"
+sources = ["kmc/_fast.pyx"]
 optional = true
 
 [tool.pytest.ini_options]

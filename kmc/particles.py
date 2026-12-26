@@ -16,9 +16,11 @@ class Particles:
         self.Dy = 0
         self.Dz = 0
         
-    def move(self,local,system):
+    def move(self,local,system, displacement=None):
         old_position = self.position
-        Dx, Dy, Dz = system.edge_displacement(self.position, local)
+        if displacement is None:
+            displacement = system.edge_displacement(self.position, local)
+        Dx, Dy, Dz = displacement
         self.Dx += Dx
         self.Dy += Dy
         self.Dz += Dz
@@ -38,13 +40,15 @@ class Particles:
         if self.texto != '':
             texto = self.texto
             texto = texto.replace('TEMPO',f'{system.time:.12e}')
-            self._report_lines.append(texto + '\n')
+            age = system.time - self.birth_time
+            self._report_lines.append(f'{texto},{age:.12e}\n')
             self.texto = ''
         
     def kill(self,causamortis,system,energies,result):
         #print(f'killing a {self.species}')
         self.status = result
         self.make_text(system,energies,causamortis)
+        self.stamp_time(system)
         system.remove(self)
     
     def write(self):

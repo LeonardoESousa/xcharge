@@ -9,6 +9,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from kmc.backend import native
+
 
 @dataclass(slots=True)
 class ParticleEvents:
@@ -32,7 +34,7 @@ class ParticleEvents:
         if self.total <= 0.0:
             raise RuntimeError("Cannot select from an empty event catalogue.")
         target = rng.random() * self.total
-        index = int(np.searchsorted(self.cumulative_rates, target, side="right"))
+        index = int(self.cumulative_rates.searchsorted(target, side="right"))
         return self.processes[index], int(self.destinations[index])
 
 
@@ -67,6 +69,9 @@ class FenwickTree:
         self._rebuild()
 
     def set(self, index, value):
+        if native is not None:
+            self.total += native.tree_set(self.values, self.tree, index, value)
+            return
         value = float(value)
         if not np.isfinite(value) or value < 0.0:
             raise ValueError("KMC propensities must be finite and non-negative.")
@@ -87,6 +92,8 @@ class FenwickTree:
         index = 0
         accumulated = 0.0
         bit = 1 << (self.capacity.bit_length() - 1)
+        if native is not None:
+            return native.tree_find(self.tree, target, bit)
         while bit:
             candidate = index + bit
             if (
@@ -164,15 +171,20 @@ class EventScheduler:
         for particle in added:
             self.register(particle)
 
-        if charge_changed:
+        if charge_changed and not getattr(self.system, "local_figure_rates", False):
             self.refresh_all()
             return
 
         dirty = set(dirty_particles)
-        if changed_sites:
+        if changed_sites and native is not None and getattr(self.system, "local_figure_rates", False):
+            native.affected_particles(self.system, changed_sites, dirty)
+        elif changed_sites:
             affected_origins = self.system.affected_origins(changed_sites)
             for site in affected_origins:
                 dirty.update(self.system.particles_at_site(site))
+        if len(dirty) > 1 and getattr(self.system, "local_figure_rates", False):
+            # Keep rounding in incremental tree updates independent of object hashes.
+            dirty = sorted(dirty, key=lambda p: self.particle_slots.get(p, -1))
         for particle in dirty:
             if particle in self.particle_slots:
                 self.refresh_particle(particle)

@@ -179,3 +179,20 @@ def test_triclinic_minimum_image_uses_full_cell_matrix():
     assert np.isclose(
         np.sqrt(dx * dx + dy * dy + dz * dz), np.sqrt(0.05)
     )
+
+
+def test_formation_logs_each_particles_own_lifetime():
+    system = make_system([[0, 0, 0], [1, 0, 0]], [0, 1])
+    interstitial, vacancy = Interstitial(0), Vacancy(1)
+    system.time = 2.
+    system.set_particles([interstitial])
+    system.time = 5.
+    system.set_particles([vacancy])
+    system.time = 9.
+    Formation(k=1.).action(vacancy, system, 0)
+    vacancy.stamp_time(system)
+    for particle, age in [(interstitial, 7.), (vacancy, 4.)]:
+        row, = particle.report.splitlines()
+        assert float(row.split(",")[0]) == 9.
+        assert float(row.split(",")[-1]) == age
+    assert system.particles[0].birth_time == 9.
